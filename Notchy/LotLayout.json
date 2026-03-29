@@ -1,0 +1,122 @@
+{
+  "canvas": {
+    "width": 680,
+    "height": 520
+  },
+  "total_spots": 32,
+  "sections": [
+    {
+      "id": "center_island_north",
+      "label": "Center island top row",
+      "orientation": "horizontal",
+      "carFacing": "up",
+      "spots": [
+        { "index": 0,  "x": 155, "y": 192, "w": 70, "h": 60 },
+        { "index": 1,  "x": 230, "y": 192, "w": 70, "h": 60 },
+        { "index": 2,  "x": 305, "y": 192, "w": 70, "h": 60 },
+        { "index": 3,  "x": 380, "y": 192, "w": 70, "h": 60 },
+        { "index": 4,  "x": 455, "y": 192, "w": 70, "h": 60 }
+      ]
+    },
+    {
+      "id": "center_island_south",
+      "label": "Center island bottom row (back-to-back with north)",
+      "orientation": "horizontal",
+      "carFacing": "down",
+      "spots": [
+        { "index": 5,  "x": 155, "y": 258, "w": 70, "h": 60 },
+        { "index": 6,  "x": 230, "y": 258, "w": 70, "h": 60 },
+        { "index": 7,  "x": 305, "y": 258, "w": 70, "h": 60 },
+        { "index": 8,  "x": 380, "y": 258, "w": 70, "h": 60 },
+        { "index": 9,  "x": 455, "y": 258, "w": 70, "h": 60 }
+      ]
+    },
+    {
+      "id": "top_perimeter",
+      "label": "Top edge of lot",
+      "orientation": "horizontal",
+      "carFacing": "down",
+      "spots": [
+        { "index": 10, "x":  80, "y": 30, "w": 70, "h": 60 },
+        { "index": 11, "x": 155, "y": 30, "w": 70, "h": 60 },
+        { "index": 12, "x": 230, "y": 30, "w": 70, "h": 60 },
+        { "index": 13, "x": 305, "y": 30, "w": 70, "h": 60 },
+        { "index": 14, "x": 380, "y": 30, "w": 70, "h": 60 },
+        { "index": 15, "x": 455, "y": 30, "w": 70, "h": 60 },
+        { "index": 16, "x": 530, "y": 30, "w": 70, "h": 60 }
+      ]
+    },
+    {
+      "id": "bottom_perimeter",
+      "label": "Bottom edge with entrance gap",
+      "orientation": "horizontal",
+      "carFacing": "up",
+      "spots": [
+        { "index": 17, "x":  80, "y": 428, "w": 70, "h": 60 },
+        { "index": 18, "x": 155, "y": 428, "w": 70, "h": 60 },
+        { "index": 19, "x": 420, "y": 428, "w": 70, "h": 60 },
+        { "index": 20, "x": 495, "y": 428, "w": 70, "h": 60 },
+        { "index": 21, "x": 570, "y": 428, "w": 70, "h": 60 }
+      ]
+    },
+    {
+      "id": "left_perimeter",
+      "label": "Left edge of lot",
+      "orientation": "vertical",
+      "carFacing": "right",
+      "spots": [
+        { "index": 22, "x": 18, "y": 105, "w": 60, "h": 70 },
+        { "index": 23, "x": 18, "y": 180, "w": 60, "h": 70 },
+        { "index": 24, "x": 18, "y": 255, "w": 60, "h": 70 },
+        { "index": 25, "x": 18, "y": 330, "w": 60, "h": 70 },
+        { "index": 26, "x": 18, "y": 405, "w": 60, "h": 70 }
+      ]
+    },
+    {
+      "id": "right_perimeter",
+      "label": "Right edge of lot",
+      "orientation": "vertical",
+      "carFacing": "left",
+      "spots": [
+        { "index": 27, "x": 602, "y": 105, "w": 60, "h": 70 },
+        { "index": 28, "x": 602, "y": 180, "w": 60, "h": 70 },
+        { "index": 29, "x": 602, "y": 255, "w": 60, "h": 70 },
+        { "index": 30, "x": 602, "y": 330, "w": 60, "h": 70 },
+        { "index": 31, "x": 602, "y": 405, "w": 60, "h": 70 }
+      ]
+    }
+  ],
+  "decorations": {
+    "corners": [
+      { "type": "planter", "x": 12,  "y": 20,  "w": 60, "h": 72, "tree_cx": 42,  "tree_cy": 52,  "tree_r": 16 },
+      { "type": "planter", "x": 608, "y": 20,  "w": 60, "h": 72, "tree_cx": 638, "tree_cy": 52,  "tree_r": 16 },
+      { "type": "planter", "x": 12,  "y": 428, "w": 60, "h": 72, "tree_cx": 42,  "tree_cy": 460, "tree_r": 16 },
+      { "type": "planter", "x": 608, "y": 428, "w": 60, "h": 72, "tree_cx": 638, "tree_cy": 460, "tree_r": 16 }
+    ],
+    "island": {
+      "x": 143, "y": 182, "w": 394, "h": 148, "corner_radius": 8,
+      "median_x": 155, "median_y": 254, "median_w": 370, "median_h": 3,
+      "trees": [
+        { "cx": 152, "cy": 190, "r": 8 },
+        { "cx": 528, "cy": 190, "r": 8 },
+        { "cx": 152, "cy": 322, "r": 8 },
+        { "cx": 528, "cy": 322, "r": 8 }
+      ]
+    },
+    "entrance": {
+      "x": 260, "y": 495, "w": 160, "h": 10
+    },
+    "lane_arrows_counterclockwise": [
+      { "x": 440, "y": 130, "dir": "left" },
+      { "x": 340, "y": 130, "dir": "left" },
+      { "x": 230, "y": 130, "dir": "left" },
+      { "x": 100, "y": 250, "dir": "down" },
+      { "x": 100, "y": 350, "dir": "down" },
+      { "x": 230, "y": 400, "dir": "right" },
+      { "x": 340, "y": 400, "dir": "right" },
+      { "x": 440, "y": 400, "dir": "right" },
+      { "x": 580, "y": 350, "dir": "up" },
+      { "x": 580, "y": 250, "dir": "up" }
+    ]
+  }
+}

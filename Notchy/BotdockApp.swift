@@ -1,7 +1,7 @@
 import SwiftUI
 
 @main
-struct NotchyApp: App {
+struct ParkItApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) var appDelegate
 
     var body: some Scene {

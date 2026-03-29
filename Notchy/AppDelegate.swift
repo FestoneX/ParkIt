@@ -1,15 +1,16 @@
 import AppKit
 import SwiftUI
+
 class AppDelegate: NSObject, NSApplicationDelegate {
     private var statusItem: NSStatusItem!
-    private var panel: TerminalPanel!
+    private var lotPanel: LotPanel!
     private var notchWindow: NotchWindow?
-    private let sessionStore = SessionStore.shared
+    private let monitor = MemoryMonitor.shared
     private var hoverHideTimer: Timer?
     private var hoverGlobalMonitor: Any?
     private var hoverLocalMonitor: Any?
-    private var hotkeyMonitor: Any?
-    /// Whether the panel was opened via notch hover (vs status item click)
+    private var hotkeyGlobalMonitor: Any?
+    private var hotkeyLocalMonitor: Any?
     private var panelOpenedViaHover = false
     private let hoverMargin: CGFloat = 15
     private let hoverHideDelay: TimeInterval = 0.06
@@ -25,45 +26,56 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        monitor.startPolling()
         setupStatusItem()
-        setupPanel()
+        setupLotPanel()
         if replaceNotch {
             setupNotchWindow()
         }
         setupHotkey()
-        // Detect in background so launch isn't blocked
-        sessionStore.detectAllXcodeProjectsAsync()
     }
+
+    // MARK: - Status Item
 
     private func setupStatusItem() {
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
         if let button = statusItem.button {
-            button.image = NSImage(named: "menuIcon") //NSImage(systemSymbolName: "terminal", accessibilityDescription: "Notchy")
-            button.image?.isTemplate = true  // lets macOS handle light/dark mode
+            button.image = NSImage(systemSymbolName: "parkingsign.circle.fill", accessibilityDescription: "ParkIt")
+            button.image?.isTemplate = true
             button.target = self
             button.action = #selector(statusItemClicked(_:))
             button.sendAction(on: [.leftMouseUp, .rightMouseUp])
         }
     }
 
-    private func setupPanel() {
-        panel = TerminalPanel(sessionStore: sessionStore)
-        // When the panel hides for any reason, clean up hover tracking
+    @objc private func statusItemClicked(_ sender: NSStatusBarButton) {
+        let event = NSApp.currentEvent
+        if event?.type == .rightMouseUp {
+            showContextMenu()
+        } else {
+            toggleLotPanel()
+        }
+    }
+
+    // MARK: - Lot Panel
+
+    private func setupLotPanel() {
+        lotPanel = LotPanel(monitor: monitor)
+
         NotificationCenter.default.addObserver(
             forName: NSWindow.didResignKeyNotification,
-            object: panel,
+            object: lotPanel,
             queue: .main
         ) { [weak self] _ in
-            guard let self, !self.panel.isVisible else { return }
+            guard let self, !self.lotPanel.isVisible else { return }
             self.notchWindow?.endHover()
             self.panelOpenedViaHover = false
             self.stopHoverTracking()
         }
-        // When panel becomes key (user clicked on it), stop hover tracking
-        // since resign-key will handle hiding from here
+
         NotificationCenter.default.addObserver(
             forName: NSWindow.didBecomeKeyNotification,
-            object: panel,
+            object: lotPanel,
             queue: .main
         ) { [weak self] _ in
             guard let self else { return }
@@ -74,39 +86,74 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
+    // MARK: - Notch Window
+
     private func setupNotchWindow() {
-        notchWindow = NotchWindow { [weak self] in
+        notchWindow = NotchWindow(monitor: monitor) { [weak self] in
             self?.notchHovered()
         }
         notchWindow?.isPanelVisible = { [weak self] in
-            self?.panel.isVisible ?? false
+            self?.lotPanel.isVisible ?? false
         }
     }
 
+    // MARK: - Hotkey (backtick toggles panel)
+
     private func setupHotkey() {
-        // Global monitor: fires when another app is focused (backtick = keyCode 50)
-        hotkeyMonitor = NSEvent.addGlobalMonitorForEvents(matching: .keyDown) { [weak self] event in
+        hotkeyGlobalMonitor = NSEvent.addGlobalMonitorForEvents(matching: .keyDown) { [weak self] event in
             guard event.keyCode == 50,
                   event.modifierFlags.intersection(.deviceIndependentFlagsMask).subtracting(.function).isEmpty
             else { return }
-            DispatchQueue.main.async { self?.togglePanel() }
+            DispatchQueue.main.async { self?.toggleLotPanel() }
+        }
+
+        hotkeyLocalMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
+            guard event.keyCode == 50,
+                  event.modifierFlags.intersection(.deviceIndependentFlagsMask).subtracting(.function).isEmpty
+            else { return event }
+            DispatchQueue.main.async { self?.toggleLotPanel() }
+            return nil
         }
     }
 
+    // MARK: - Toggle
+
+    private func toggleLotPanel() {
+        if lotPanel.isVisible {
+            lotPanel.hidePanel()
+            notchWindow?.endHover()
+            panelOpenedViaHover = false
+            stopHoverTracking()
+        } else {
+            panelOpenedViaHover = false
+            showLotPanelBelowStatusItem()
+        }
+    }
+
+    // MARK: - Hover
+
     private func notchHovered() {
-        guard !panel.isVisible else { return }
-        showPanelBelowNotch()
+        guard !lotPanel.isVisible else { return }
+        showLotPanelBelowNotch()
         panelOpenedViaHover = true
         startHoverTracking()
-        sessionStore.detectAndSwitchAsync()
     }
 
-    private func showPanelBelowNotch() {
+    private func showLotPanelBelowNotch() {
         guard let screen = NSScreen.builtIn else { return }
-        panel.showPanelCentered(on: screen)
+        lotPanel.showPanelCentered(on: screen)
     }
 
-    // MARK: - Hover-to-hide tracking
+    private func showLotPanelBelowStatusItem() {
+        if let button = statusItem.button,
+           let window = button.window {
+            let buttonRect = button.convert(button.bounds, to: nil)
+            let screenRect = window.convertToScreen(buttonRect)
+            lotPanel.showPanel(below: screenRect)
+        }
+    }
+
+    // MARK: - Hover Tracking
 
     private func startHoverTracking() {
         stopHoverTracking()
@@ -133,15 +180,13 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func checkHoverBounds() {
-        guard panel.isVisible, panelOpenedViaHover, !sessionStore.isPinned, !sessionStore.isShowingDialog else {
+        guard lotPanel.isVisible, panelOpenedViaHover else {
             cancelHoverHide()
             return
         }
-
         let mouse = NSEvent.mouseLocation
         let inNotch = notchWindow?.frame.insetBy(dx: -hoverMargin, dy: -hoverMargin).contains(mouse) ?? false
-        let inPanel = panel.frame.insetBy(dx: -hoverMargin, dy: -hoverMargin).contains(mouse)
-
+        let inPanel = lotPanel.frame.insetBy(dx: -hoverMargin, dy: -hoverMargin).contains(mouse)
         if inNotch || inPanel {
             cancelHoverHide()
         } else {
@@ -153,12 +198,11 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         guard hoverHideTimer == nil else { return }
         hoverHideTimer = Timer.scheduledTimer(withTimeInterval: hoverHideDelay, repeats: false) { [weak self] _ in
             guard let self else { return }
-            // Re-check one more time before hiding (mouse may have returned)
             let mouse = NSEvent.mouseLocation
             let inNotch = self.notchWindow?.frame.insetBy(dx: -self.hoverMargin, dy: -self.hoverMargin).contains(mouse) ?? false
-            let inPanel = self.panel.frame.insetBy(dx: -self.hoverMargin, dy: -self.hoverMargin).contains(mouse)
-            if !inNotch && !inPanel && !self.sessionStore.isPinned && !self.sessionStore.isShowingDialog {
-                self.panel.hidePanel()
+            let inPanel = self.lotPanel.frame.insetBy(dx: -self.hoverMargin, dy: -self.hoverMargin).contains(mouse)
+            if !inNotch && !inPanel {
+                self.lotPanel.hidePanel()
                 self.notchWindow?.endHover()
                 self.panelOpenedViaHover = false
                 self.stopHoverTracking()
@@ -171,31 +215,13 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         hoverHideTimer = nil
     }
 
-    @objc private func statusItemClicked(_ sender: NSStatusBarButton) {
-        showContextMenu()
-    }
-
-    private func togglePanel() {
-        if panel.isVisible {
-            panel.hidePanel()
-            notchWindow?.endHover()
-            panelOpenedViaHover = false
-            stopHoverTracking()
-        } else {
-            panelOpenedViaHover = false
-            // Show panel immediately
-            showPanelBelowStatusItem()
-
-            // Then detect projects in background
-            sessionStore.detectAndSwitchAsync()
-        }
-    }
+    // MARK: - Context Menu
 
     private func showContextMenu() {
         let menu = NSMenu()
 
         let notchItem = NSMenuItem(
-            title: "Show in notch...",
+            title: "Show in notch",
             action: #selector(toggleReplaceNotch),
             keyEquivalent: ""
         )
@@ -205,87 +231,35 @@ class AppDelegate: NSObject, NSApplicationDelegate {
 
         menu.addItem(.separator())
 
-        if !sessionStore.sessions.isEmpty {
-            for session in sessionStore.sessions {
-                let item = NSMenuItem(
-                    title: session.projectName,
-                    action: #selector(selectSession(_:)),
-                    keyEquivalent: ""
-                )
-                item.target = self
-                item.representedObject = session.id
-                menu.addItem(item)
-            }
-            menu.addItem(.separator())
-        }
-
-        let newItem = NSMenuItem(
-            title: "New Session",
-            action: #selector(createNewSession),
-            keyEquivalent: "n"
+        let memItem = NSMenuItem(
+            title: "RAM: \(monitor.lotState.totalUsed.memoryString) / \(monitor.lotState.totalRAM.memoryString)",
+            action: nil,
+            keyEquivalent: ""
         )
-        newItem.target = self
-        menu.addItem(newItem)
+        memItem.isEnabled = false
+        menu.addItem(memItem)
+
+        let spotsItem = NSMenuItem(
+            title: "Spots: \(monitor.lotState.usedSpots)/32",
+            action: nil,
+            keyEquivalent: ""
+        )
+        spotsItem.isEnabled = false
+        menu.addItem(spotsItem)
+
+        let screenshotItem = NSMenuItem(
+            title: "Screenshot Mode",
+            action: #selector(toggleScreenshotMode),
+            keyEquivalent: ""
+        )
+        screenshotItem.target = self
+        screenshotItem.state = monitor.screenshotMode ? .on : .off
+        menu.addItem(screenshotItem)
+
         menu.addItem(.separator())
 
-        // Checkpoint section
-//        let eligibleSessions = sessionStore.checkpointEligibleSessions
-//        if !eligibleSessions.isEmpty {
-//            menu.addItem(.separator())
-//
-//            let headingItem = NSMenuItem(title: "Checkpoint", action: nil, keyEquivalent: "")
-//            headingItem.isEnabled = false
-//            menu.addItem(headingItem)
-//
-//            let saveItem = NSMenuItem(
-//                title: "Save...",
-//                action: nil,
-//                keyEquivalent: ""
-//            )
-//            let saveMenu = NSMenu()
-//            for session in eligibleSessions {
-//                let item = NSMenuItem(
-//                    title: session.projectName,
-//                    action: #selector(createCheckpoint(_:)),
-//                    keyEquivalent: ""
-//                )
-//                item.target = self
-//                item.representedObject = session.id
-//                saveMenu.addItem(item)
-//            }
-//            saveItem.submenu = saveMenu
-//            menu.addItem(saveItem)
-//
-//            let restoreItem = NSMenuItem(
-//                title: "Restore from…",
-//                action: nil,
-//                keyEquivalent: ""
-//            )
-//            let restoreMenu = NSMenu()
-//            for session in eligibleSessions {
-//                guard let dir = session.projectPath else { continue }
-//                let projectDir = (dir as NSString).deletingLastPathComponent
-//                let hasCheckpoint = !CheckpointManager.shared.checkpoints(for: session.projectName, in: projectDir).isEmpty
-//                guard hasCheckpoint else { continue }
-//                let item = NSMenuItem(
-//                    title: session.projectName,
-//                    action: #selector(restoreLastCheckpoint(_:)),
-//                    keyEquivalent: ""
-//                )
-//                item.target = self
-//                item.representedObject = session.id
-//                restoreMenu.addItem(item)
-//            }
-//            if restoreMenu.items.count > 0 {
-//                restoreItem.submenu = restoreMenu
-//                menu.addItem(restoreItem)
-//            }
-//        }
-
-//        menu.addItem(.separator())
-
         let quitItem = NSMenuItem(
-            title: "Quit Notchy",
+            title: "Quit ParkIt",
             action: #selector(NSApplication.terminate(_:)),
             keyEquivalent: "q"
         )
@@ -294,26 +268,6 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         statusItem.menu = menu
         statusItem.button?.performClick(nil)
         statusItem.menu = nil
-    }
-
-    @objc private func selectSession(_ sender: NSMenuItem) {
-        guard let sessionId = sender.representedObject as? UUID else { return }
-        sessionStore.selectSession(sessionId)
-        showPanelBelowStatusItem()
-    }
-
-    @objc private func createCheckpoint(_ sender: NSMenuItem) {
-        guard let sessionId = sender.representedObject as? UUID else { return }
-        sessionStore.createCheckpoint(for: sessionId)
-    }
-
-    @objc private func restoreLastCheckpoint(_ sender: NSMenuItem) {
-        guard let sessionId = sender.representedObject as? UUID,
-              let session = sessionStore.sessions.first(where: { $0.id == sessionId }),
-              let dir = session.projectPath else { return }
-        let projectDir = (dir as NSString).deletingLastPathComponent
-        guard let latest = CheckpointManager.shared.checkpoints(for: session.projectName, in: projectDir).first else { return }
-        sessionStore.restoreCheckpoint(latest, for: sessionId)
     }
 
     @objc private func toggleReplaceNotch() {
@@ -326,18 +280,9 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
-    @objc private func createNewSession() {
-        sessionStore.createQuickSession()
-        showPanelBelowStatusItem()
+    @objc private func toggleScreenshotMode() {
+        monitor.screenshotMode.toggle()
+        // Reset persistent spot assignments so screenshot layout is clean
+        monitor.refresh()
     }
-
-    private func showPanelBelowStatusItem() {
-        if let button = statusItem.button,
-           let window = button.window {
-            let buttonRect = button.convert(button.bounds, to: nil)
-            let screenRect = window.convertToScreen(buttonRect)
-            panel.showPanel(below: screenRect)
-        }
-    }
-
 }
